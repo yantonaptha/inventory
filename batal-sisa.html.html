@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Batal Sisa MOR - PT KARYA NAPTHA BELIDE</title>
+  <link rel="stylesheet" href="shared.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+  <div class="app-container">
+    <div id="authGate">
+      <div class="card" style="text-align:center; padding:25px 15px;">
+        <div class="spinner"></div>
+        <div style="font-size:12px; color:#718096;">Memverifikasi hak akses Level 2+...</div>
+      </div>
+    </div>
+
+    <div id="appRoot" class="d-none">
+      <div class="card">
+        <div class="brand-header">
+          <div class="brand-title">PT KARYA NAPTHA BELIDE</div>
+          <div class="brand-sub">WMS &amp; Inventory Management System</div>
+        </div>
+
+        <div id="userInfoBar" class="user-strip"></div>
+        <nav id="topNavBar" class="nav-scroll"></nav>
+
+        <div class="header-title" style="color:#9b2c2c;">PEMBATALAN SISA PESANAN MOR</div>
+        <div class="header-subtitle">Centang sisa barang yang ingin dibatalkan dari antrean pesanan toko</div>
+
+        <div id="loadingBatalSisa" style="text-align:center; padding:20px 0;">
+          <div class="spinner" style="border-top-color:#9b2c2c; border-color:#fed7d7;"></div>
+          <div style="font-size:11.5px; color:#718096;">Memuat daftar sisa barang MOR...</div>
+        </div>
+
+        <div id="formFieldsBatalSisa" style="display:none;">
+          <div style="border:1px solid #e2e8f0; border-radius:8px; overflow-x:auto; margin-bottom:14px;">
+            <table style="width:100%; border-collapse:collapse; font-size:11.5px;" id="tableBatalSisa">
+              <thead style="background:#fff5f5; border-bottom:1.5px solid #feb2b2; color:#9b2c2c;">
+                <tr>
+                  <th style="padding:7px 4px; width:35px; text-align:center;">
+                    <input type="checkbox" id="checkAllBatal" onchange="toggleSelectAllBatal(this)" style="cursor:pointer;">
+                  </th>
+                  <th style="padding:7px 6px; width:80px; text-align:center;">No. MOR</th>
+                  <th style="padding:7px 8px; text-align:left;">Nama Barang</th>
+                  <th style="padding:7px 6px; width:80px; text-align:center;">Sisa Qty</th>
+                  <th style="padding:7px 8px; text-align:left;">Alasan Pembatalan</th>
+                </tr>
+              </thead>
+              <tbody id="tableBatalSisaBody"></tbody>
+            </table>
+          </div>
+
+          <div id="sigBatalSisaContainer"></div>
+
+          <button type="button" id="btnSubmitBatalSisa" class="btn-submit" onclick="prosesKirimBatalSisa()" style="background:#9b2c2c;">
+            ❌ Kirim Pembatalan Sisa (Batalkan Item Terpilih)
+          </button>
+        </div>
+
+        <div id="emptyBatalSisa" style="display:none; text-align:center; padding:30px 10px;">
+          <div style="font-size:42px; margin-bottom:6px;">✅</div>
+          <div style="font-weight:700; color:#276749; font-size:14px;">Tidak Ada Sisa Tunggakan MOR</div>
+          <div style="font-size:11.5px; color:#718096; margin-top:4px;">Seluruh pesanan belanja MOR sudah lunas diterima di gudang atau sudah selesai diproses.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    let cachedTunggakanList = [];
+    let sigWidgetBatal = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const user = await window.initAuthenticatedPage({ minLevel: 2, activeNav: 'batal_sisa' });
+      if (!user) return;
+
+      sigWidgetBatal = window.createSignatureWidget({
+        containerId: 'sigBatalSisaContainer',
+        label: '✍️ Tanda Tangan Pembatalan (Supervisor Level 2+):',
+        hint: 'Goreskan TTD Supervisor di Sini',
+        borderColor: '#feb2b2',
+        labelColor: '#9b2c2c',
+        skipLabel: 'Lewati TTD Digital (Tanda Tangan Basah)'
+      });
+
+      muatTunggakanBatalSisa();
+    });
+
+    async function muatTunggakanBatalSisa() {
+      document.getElementById('checkAllBatal').checked = false;
+      document.getElementById('loadingBatalSisa').style.display = 'block';
+      document.getElementById('formFieldsBatalSisa').style.display = 'none';
+      document.getElementById('emptyBatalSisa').style.display = 'none';
+
+      try {
+        const list = await window.apiCall('bm.getTunggakan');
+        cachedTunggakanList = list || [];
+        document.getElementById('loadingBatalSisa').style.display = 'none';
+
+        if (cachedTunggakanList.length === 0) {
+          document.getElementById('emptyBatalSisa').style.display = 'block';
+          return;
+        }
+
+        renderTunggakanTable(cachedTunggakanList);
+        document.getElementById('formFieldsBatalSisa').style.display = 'block';
+        requestAnimationFrame(() => {
+          if (sigWidgetBatal) sigWidgetBatal.refreshSize();
+        });
+      } catch (err) {
+        document.getElementById('loadingBatalSisa').innerHTML =
+          `<div style="color:#c53030; font-size:12px;">Gagal memuat data: ${window.escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderTunggakanTable(list) {
+      const tbody = document.getElementById('tableBatalSisaBody');
+      tbody.innerHTML = list.map((it, i) => `
+        <tr style="border-bottom:1px solid #edf2f7;">
+          <td style="padding:6px 4px; text-align:center;">
+            <input type="checkbox" class="check-item-batal" data-index="${i}" style="cursor:pointer; width:16px; height:16px;">
+          </td>
+          <td style="padding:6px; text-align:center; font-family:monospace; font-weight:700; color:#2b6cb0;">
+            ${window.escapeHtml(it.noMOR)}
+          </td>
+          <td style="padding:6px 8px;">
+            <div style="font-weight:700; color:#2d3748;">${window.escapeHtml(it.namaBarang)}</div>
+            <div style="font-size:10px; color:#718096;">Kode: ${window.escapeHtml(it.kodeBarang)} | Dept: ${window.escapeHtml(it.dept)}</div>
+          </td>
+          <td style="padding:6px; text-align:center; font-weight:800; color:#9b2c2c;">
+            ${window.escapeHtml(it.qtySisa)} ${window.escapeHtml(it.satuan)}
+          </td>
+          <td style="padding:6px 8px;">
+            <input type="text" class="form-input input-alasan-batal" value="Toko diskontinu / tidak jadi beli" placeholder="Ketik alasan pembatalan..." style="padding:5px; font-size:11px; margin-bottom:0;">
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleSelectAllBatal(masterEl) {
+      document.querySelectorAll('.check-item-batal').forEach((cb) => {
+        cb.checked = masterEl.checked;
+      });
+    }
+
+    async function prosesKirimBatalSisa() {
+      const btnSubmit = document.getElementById('btnSubmitBatalSisa');
+      const selectedItems = [];
+
+      document.querySelectorAll('#tableBatalSisaBody tr').forEach((r) => {
+        const cb = r.querySelector('.check-item-batal');
+        if (cb && cb.checked) {
+          const idx = Number(cb.getAttribute('data-index'));
+          const it = cachedTunggakanList[idx];
+          const alasan = r.querySelector('.input-alasan-batal').value.trim() || 'Dibatalkan oleh Supervisor';
+          if (it) {
+            selectedItems.push({
+              idTransaksiRef: it.idTransaksiRef,
+              noMOR: it.noMOR,
+              kodeBarang: it.kodeBarang,
+              namaBarang: it.namaBarang,
+              qtySisa: it.qtySisa,
+              satuan: it.satuan,
+              dept: it.dept,
+              alasan: alasan
+            });
+          }
+        }
+      });
+
+      if (selectedItems.length === 0) {
+        return Swal.fire('Perhatian', 'Pilih (centang) minimal 1 barang yang ingin dibatalkan sisa pesanannya.', 'warning');
+      }
+
+      const sigRes = sigWidgetBatal ? sigWidgetBatal.getPayload() : { isValid: true, skipSignature: true, base64: '' };
+      if (!sigRes.isValid) {
+        return Swal.fire('Perhatian', 'Tanda tangan Supervisor wajib dibubuhkan, atau centang opsi "Lewati TTD Digital".', 'warning');
+      }
+
+      const confirmRes = await Swal.fire({
+        title: `Batalkan ${selectedItems.length} Item?`,
+        text: 'Sisa antrean barang yang dicentang akan dibersihkan menjadi 0.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#9b2c2c',
+        confirmButtonText: 'Ya, Batalkan Sisa',
+        cancelButtonText: 'Batal'
+      });
+
+      if (!confirmRes.isConfirmed) return;
+
+      const originalText = btnSubmit.innerHTML;
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = '⏳ Memproses Pembatalan Sisa...';
+
+      Swal.fire({
+        title: 'Memproses Pembatalan...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      try {
+        const resp = await window.apiCall('batalSisa.submit', {
+          items: selectedItems,
+          ttdBase64: sigRes.base64,
+          skipSignature: sigRes.skipSignature
+        });
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Sisa Pesanan Berhasil Dibatalkan!',
+          html: `
+            <div style="font-size:12px; text-align:left; background:#fff5f5; padding:10px; border-radius:8px; border:1px solid #feb2b2;">
+              <div>❌ <b>Total Item Dibatalkan:</b> ${resp.totalItem} item</div>
+              <div style="margin-top:4px; font-size:11px; color:#718096;">Antrean Belum Datang (BD) untuk item tersebut sudah bersih menjadi 0.</div>
+            </div>
+          `
+        });
+
+        if (sigWidgetBatal) sigWidgetBatal.clear();
+        muatTunggakanBatalSisa();
+      } catch (err) {
+        Swal.fire('Gagal', err.message, 'error');
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = originalText;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Form MOR - PT KARYA NAPTHA BELIDE</title>
+  <link rel="stylesheet" href="shared.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+
+  <div class="app-container">
+    <div id="authGate">
+      <div class="card" style="text-align:center; padding:25px 15px;">
+        <div class="spinner"></div>
+        <div style="font-size:12px; color:#718096;">Memverifikasi sesi pengguna...</div>
+      </div>
+    </div>
+
+    <div id="appRoot" class="d-none">
+      <div class="card">
+        <div class="brand-header">
+          <div class="brand-title">PT KARYA NAPTHA BELIDE</div>
+          <div class="brand-sub">WMS &amp; Inventory Management System</div>
+        </div>
+
+        <div id="userInfoBar" class="user-strip"></div>
+        <nav id="topNavBar" class="nav-scroll"></nav>
+
+        <div class="header-title">MATERIAL ORDER REQUEST (MOR)</div>
+        <div class="header-subtitle">Pengajuan pembelian &amp; pengadaan sparepart / alat baru</div>
+
+        <div class="form-group">
+          <label class="form-label" for="morKeperluan">Keperluan Proyek / Mesin:</label>
+          <input type="text" id="morKeperluan" class="form-input" placeholder="Contoh: Penggantian Pompa Proyek Purwakarta">
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; margin-bottom:6px;">
+          <label class="form-label" style="margin-bottom:0;">📦 DAFTAR BARANG YANG DIMINTA:</label>
+          <button type="button" onclick="tambahBarisMOR()" style="background:#ebf8ff; border:1px solid #90cdf4; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; color:#2b6cb0; cursor:pointer;">
+            + Tambah Baris
+          </button>
+        </div>
+
+        <div style="border:1px solid #e2e8f0; border-radius:8px; overflow:visible; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:11px;" id="tableMOR">
+            <thead style="background:#f7fafc; border-bottom:1px solid #e2e8f0; color:#4a5568;">
+              <tr>
+                <th style="padding:6px; text-align:left;">Nama Barang</th>
+                <th style="padding:6px; width:48px; text-align:center;">Qty</th>
+                <th style="padding:6px; width:56px; text-align:center;">Sat</th>
+                <th style="padding:6px; width:100px; text-align:center;">Tgl Dtg</th>
+                <th style="padding:6px; text-align:left;">Keterangan</th>
+                <th style="padding:6px; width:26px; text-align:center;">#</th>
+              </tr>
+            </thead>
+            <tbody id="tableMORBody"></tbody>
+          </table>
+        </div>
+
+        <div class="form-group" style="background:#fffaf0; border:1.5px dashed #dd6b20; padding:10px; border-radius:8px;">
+          <label class="form-label" for="morFoto" style="color:#c05621;">📸 Foto Barang Rusak / Contoh Kebutuhan (Opsional):</label>
+          <input type="file" id="morFoto" accept="image/*" class="form-input" style="background:#fff; padding:5px;">
+        </div>
+
+        <div id="sigMORContainer"></div>
+
+        <button type="button" id="btnSubmitMOR" class="btn-submit" onclick="prosesKirimMOR()">
+          💾 Terbitkan Pengajuan MOR &amp; Buat Link WA
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    let catalogList = [];
+    let base64FotoMOR = '';
+    let sigWidgetMOR = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const user = await window.initAuthenticatedPage({ minLevel: 1, activeNav: 'mor' });
+      if (!user) return;
+
+      sigWidgetMOR = window.createSignatureWidget({
+        containerId: 'sigMORContainer',
+        label: '✍️ Tanda Tangan Pemohon (Diminta Oleh):',
+        hint: 'Goreskan TTD di Sini',
+        skipLabel: 'Lewati TTD Digital (Cetak Kosong / TTD Basah)'
+      });
+
+      tambahBarisMOR();
+      muatKatalogMOR();
+
+      document.getElementById('morFoto').addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) { base64FotoMOR = ''; return; }
+        try {
+          base64FotoMOR = await window.compressImageFile(f, 1600, 0.8);
+        } catch (err) {
+          base64FotoMOR = '';
+          Swal.fire('Gagal Membaca Foto', err.message, 'error');
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.mor-nama') && !e.target.closest('.suggest-box')) {
+          document.querySelectorAll('.suggest-box').forEach((el) => el.classList.add('d-none'));
+        }
+      });
+    });
+
+    async function muatKatalogMOR() {
+      try {
+        catalogList = await window.apiCall('stok.list');
+      } catch (e) {
+        catalogList = [];
+      }
+    }
+
+    function onEditNamaMOR(inputEl) {
+      const cell = inputEl.closest('td');
+      if (cell) cell.querySelector('.mor-kode').value = 'ALT-BARU';
+      suggestBarangMOR(inputEl);
+    }
+
+    function suggestBarangMOR(inputEl) {
+      const host = inputEl.parentElement.querySelector('.suggest-box');
+      if (!host) return;
+
+      document.querySelectorAll('.suggest-box').forEach((el) => {
+        if (el !== host) el.classList.add('d-none');
+      });
+
+      const q = inputEl.value.trim().toLowerCase();
+      if (!q) {
+        host.classList.add('d-none');
+        return;
+      }
+
+      const hits = (catalogList || []).filter((b) =>
+        (b.namaBarang || '').toLowerCase().includes(q) ||
+        (b.kodeBarang || '').toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      if (hits.length === 0) {
+        host.innerHTML = '<div style="padding:8px; font-size:11px; color:#718096; font-style:italic;">Barang baru (otomatis didaftarkan)</div>';
+      } else {
+        host.innerHTML = hits.map((b) => `
+          <button type="button" class="suggest-item"
+                  data-kode="${window.escapeHtml(b.kodeBarang)}"
+                  data-nama="${window.escapeHtml(b.namaBarang)}"
+                  data-satuan="${window.escapeHtml(b.satuan)}"
+                  onclick="pickBarangMOR(this)">
+            <div style="display:flex; justify-content:space-between;">
+              <span style="font-family:monospace; font-weight:700; color:#2b6cb0; font-size:11px;">${window.escapeHtml(b.kodeBarang)}</span>
+              <span style="background:#edf2f7; font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px;">${window.escapeHtml(b.satuan)}</span>
+            </div>
+            <div style="font-weight:700; font-size:12px; color:#2d3748; margin-top:2px;">${window.escapeHtml(b.namaBarang)}</div>
+          </button>
+        `).join('');
+      }
+      host.classList.remove('d-none');
+    }
+
+    function pickBarangMOR(btnEl) {
+      const cell = btnEl.closest('td');
+      const row = cell.closest('tr');
+      cell.querySelector('.mor-nama').value = btnEl.getAttribute('data-nama') || '';
+      cell.querySelector('.mor-kode').value = btnEl.getAttribute('data-kode') || 'ALT-BARU';
+      row.querySelector('.mor-satuan').value = btnEl.getAttribute('data-satuan') || 'BUAH';
+      cell.querySelector('.suggest-box').classList.add('d-none');
+      row.querySelector('.mor-qty').focus();
+    }
+
+    function tambahBarisMOR(nama = '', qty = 1, satuan = 'BUAH', ket = '', tglDtg = '') {
+      const tbody = document.getElementById('tableMORBody');
+      const row = document.createElement('tr');
+      row.style.borderBottom = '1px solid #edf2f7';
+      const valTgl = (tglDtg && tglDtg !== '-') ? tglDtg : '';
+
+      row.innerHTML = `
+        <td style="padding:4px; position:relative;">
+          <div style="position:relative;">
+            <input type="hidden" class="mor-kode" value="ALT-BARU">
+            <input type="text" class="form-input mor-nama" value="${window.escapeHtml(nama)}" placeholder="Ketik barang..." autocomplete="off" oninput="onEditNamaMOR(this)" onfocus="suggestBarangMOR(this)" style="padding:5px; font-size:11px; font-weight:600; text-transform:uppercase;">
+            <div class="suggest-box d-none"></div>
+          </div>
+        </td>
+        <td style="padding:4px;"><input type="number" class="form-input mor-qty" value="${qty}" min="0.1" step="any" style="padding:5px; font-size:11px; text-align:center; font-weight:bold;"></td>
+        <td style="padding:4px;"><input type="text" class="form-input mor-satuan" value="${window.escapeHtml(satuan)}" placeholder="BUAH" style="padding:5px; font-size:10.5px; text-align:center; text-transform:uppercase;"></td>
+        <td style="padding:4px;"><input type="date" class="form-input mor-tgl" value="${window.escapeHtml(valTgl)}" style="padding:4px 2px; font-size:10.5px; text-align:center;"></td>
+        <td style="padding:4px;"><input type="text" class="form-input mor-ket" value="${window.escapeHtml(ket)}" placeholder="Keterangan..." style="padding:5px; font-size:10.5px;"></td>
+        <td style="padding:4px; text-align:center;"><button type="button" onclick="this.closest('tr').remove()" style="background:none; border:none; color:#e53e3e; cursor:pointer; font-size:13px;">🗑️</button></td>
+      `;
+      tbody.appendChild(row);
+    }
+
+    async function prosesKirimMOR() {
+      const btnSubmit = document.getElementById('btnSubmitMOR');
+      const keperluan = document.getElementById('morKeperluan').value.trim();
+      const sigRes = sigWidgetMOR ? sigWidgetMOR.getPayload() : { isValid: true, skipSignature: true, base64: '' };
+
+      if (!sigRes.isValid) {
+        return Swal.fire('Perhatian', 'Tanda tangan Pemohon wajib digoreskan, atau centang opsi "Lewati TTD Digital".', 'warning');
+      }
+
+      const items = [];
+      document.querySelectorAll('#tableMORBody tr').forEach((r) => {
+        const nama = r.querySelector('.mor-nama').value.trim();
+        const kode = r.querySelector('.mor-kode').value.trim();
+        const qty = parseFloat(r.querySelector('.mor-qty').value) || 0;
+        const satuan = r.querySelector('.mor-satuan').value.trim().toUpperCase() || 'BUAH';
+        const tglDtg = r.querySelector('.mor-tgl').value.trim() || '-';
+        const ket = r.querySelector('.mor-ket').value.trim() || '-';
+
+        if (nama && qty > 0) {
+          items.push({ kodeBarang: kode, namaBarang: nama, qty, satuan, tglDatang: tglDtg, keteranganSpek: ket });
+        }
+      });
+
+      if (items.length === 0) {
+        return Swal.fire('Perhatian', 'Minimal 1 barang kebutuhan dengan Qty > 0.', 'warning');
+      }
+
+      const originalText = btnSubmit.innerHTML;
+      btnSubmit.disabled = true;
+      btnSubmit.innerHTML = '⏳ Memproses &amp; Menerbitkan MOR...';
+
+      Swal.fire({
+        title: 'Menerbitkan MOR...',
+        text: 'Harap tunggu, sedang mengunggah data pengajuan...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      try {
+        const res = await window.apiCall('mor.submit', {
+          keperluanProyek: keperluan,
+          items: items,
+          fotoBase64: base64FotoMOR,
+          ttdPemohonBase64: sigRes.base64,
+          skipSignature: sigRes.skipSignature
+        });
+
+        const printLink = `print.html?mode=MOR&id=${encodeURIComponent(res.idTransaksi)}`;
+        const result = await Swal.fire({
+          icon: 'success',
+          title: `MOR Terbit: ${res.noDokumen}`,
+          html: `
+            <div style="font-size:12px; text-align:left; background:#f7fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0; margin-top:8px;">
+              ${window.escapeHtml(res.waTemplate).replace(/\n/g, '<br>')}
+            </div>
+            <div style="margin-top:10px;">
+              <a href="${printLink}" target="_blank" style="font-size:12px; color:#2b6cb0; font-weight:bold; text-decoration:none;">🖨️ Cetak Draft / Print Kosong TTD</a>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonColor: '#25d366',
+          confirmButtonText: '📲 Kirim Link ke WhatsApp Spv',
+          cancelButtonText: 'Selesai'
+        });
+
+        if (result.isConfirmed) {
+          window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(res.waTemplate)}`, '_blank');
+        }
+
+        document.getElementById('morKeperluan').value = '';
+        document.getElementById('morFoto').value = '';
+        base64FotoMOR = '';
+        document.getElementById('tableMORBody').innerHTML = '';
+        tambahBarisMOR();
+        if (sigWidgetMOR) sigWidgetMOR.clear();
+        muatKatalogMOR();
+      } catch (err) {
+        Swal.fire('Gagal Menerbitkan MOR', err.message, 'error');
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = originalText;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>WMS &amp; Inventory - PT KARYA NAPTHA BELIDE</title>
+  <link rel="stylesheet" href="shared.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .menu-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px;
+      text-decoration: none;
+      color: #1e293b;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+    }
+    .menu-tile:hover,
+    .menu-tile:active {
+      border-color: #3182ce;
+      background: #ebf8ff;
+      transform: translateY(-1px);
+    }
+    .menu-tile-icon {
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+    .menu-tile-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1a365d;
+    }
+    .menu-tile-desc {
+      font-size: 10.5px;
+      color: #64748b;
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .otp-badge {
+      background: #ebf8ff;
+      border: 1px solid #bee3f8;
+      color: #2b6cb0;
+      font-size: 11px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <div class="card">
+      <div class="brand-header">
+        <div class="brand-title">PT KARYA NAPTHA BELIDE</div>
+        <div class="brand-sub">WMS &amp; Inventory Management System</div>
+      </div>
+
+      <!-- 1. LOADING STATE -->
+      <div id="portalLoading" style="text-align:center; padding:25px 0;">
+        <div class="spinner"></div>
+        <div style="font-size:12px; color:#718096;">Memeriksa sesi login...</div>
+      </div>
+
+      <!-- 2. LOGIN OTP TELEGRAM (JIKA BELUM LOGIN) -->
+      <div id="otpLoginView" class="d-none">
+        <div class="header-title">MASUK KE SISTEM INVENTORY</div>
+        <div class="header-subtitle">Otentikasi aman menggunakan kode OTP via Bot Telegram</div>
+
+        <div id="expiredAlert" class="d-none" style="background:#fff5f5; border:1px solid #feb2b2; color:#9b2c2c; font-size:11.5px; padding:8px 10px; border-radius:8px; margin-bottom:12px;">
+          ⚠️ Sesi Anda telah berakhir. Silakan login ulang dengan OTP Telegram.
+        </div>
+
+        <!-- Step 1: Input NIK -->
+        <div id="otpStep1">
+          <div class="form-group">
+            <label class="form-label" for="loginNik">NIK Karyawan:</label>
+            <input type="text" id="loginNik" class="form-input" placeholder="Contoh: MNT-01" autocomplete="username" style="text-transform:uppercase; font-weight:700;">
+          </div>
+
+          <button type="button" id="btnRequestOtp" class="btn-submit" onclick="handleRequestOtp()">
+            📲 Kirim Kode OTP ke Telegram
+          </button>
+
+          <div style="margin-top:12px; background:#f8fafc; border:1px dashed #cbd5e0; border-radius:8px; padding:9px 10px; font-size:11px; color:#64748b; line-height:1.45;">
+            💡 <b>Belum menghubungkan akun Telegram?</b><br>
+            Buka Bot Telegram perusahaan lalu ketik <code>/daftar [NIK] [PIN]</code> terlebih dahulu, atau akses form langsung dari menu Bot Telegram.
+          </div>
+        </div>
+
+        <!-- Step 2: Verifikasi OTP -->
+        <div id="otpStep2" class="d-none">
+          <div class="otp-badge" id="otpSentInfo">
+            ✅ Kode OTP 6 digit telah dikirim ke Telegram Anda (berlaku 5 menit).
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginOtp">Masukkan 6 Digit Kode OTP:</label>
+            <input type="text" id="loginOtp" class="form-input" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center; font-size:18px; letter-spacing:6px; font-weight:800; font-family:monospace;">
+          </div>
+
+          <button type="button" id="btnVerifyOtp" class="btn-submit" style="background:#276749;" onclick="handleVerifyOtp()">
+            🔐 Verifikasi &amp; Masuk
+          </button>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <button type="button" class="btn-secondary" onclick="kembaliKeStep1()">⬅️ Ganti NIK</button>
+            <button type="button" id="btnResendOtp" class="btn-secondary" onclick="handleRequestOtp()">🔄 Kirim Ulang OTP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. PORTAL MENU UTAMA (SETELAH LOGIN) -->
+      <div id="portalMenuView" class="d-none">
+        <div id="userInfoBar" class="user-strip"></div>
+
+        <div class="header-title" style="text-align:left; font-size:14.5px; margin-top:4px;">Menu Operasional WMS</div>
+        <div class="header-subtitle" style="text-align:left; margin-bottom:6px;">Pilih modul kerja sesuai hak akses Anda</div>
+
+        <div id="portalMenuGrid" class="menu-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    let currentOtpNik = '';
+    let resendCooldownTimer = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      // Kompatibilitas link lama jika ada ?waSign=... masuk ke index.html
+      const waSignParam = window.getQueryParam('waSign');
+      if (waSignParam) {
+        window.location.replace(`wasign.html?waSign=${encodeURIComponent(waSignParam)}`);
+        return;
+      }
+
+      const forcePortal = window.getQueryParam('portal') === '1';
+      const hadUrlToken = Boolean(window.getQueryParam('token'));
+      const token = window.captureTokenFromUrl(['portal']);
+
+      if (window.getQueryParam('expired') === '1') {
+        document.getElementById('expiredAlert').classList.remove('d-none');
+      }
+
+      document.getElementById('loginNik').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleRequestOtp();
+        }
+      });
+      document.getElementById('loginOtp').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleVerifyOtp();
+        }
+      });
+
+      if (!token) {
+        tampilkanFormLoginOtp();
+        return;
+      }
+
+      try {
+        const sess = await window.apiCall('auth.getSession', {}, { autoRedirectOnAuthError: false });
+        const user = sess && sess.user ? sess.user : null;
+        if (!user) throw new Error('Sesi tidak valid.');
+
+        window.APP_STATE.user = user;
+
+        // Jika masuk dari link Bot Telegram yang membawa halaman spesifik (selain portal)
+        const targetPage = sess.initialPage || 'portal';
+        if (hadUrlToken && !forcePortal && targetPage !== 'portal' && PAGE_MAP[targetPage]) {
+          window.location.replace(PAGE_MAP[targetPage]);
+          return;
+        }
+
+        tampilkanPortalMenu(user);
+      } catch (err) {
+        window.clearSessionToken();
+        tampilkanFormLoginOtp();
+      }
+    });
+
+    function tampilkanFormLoginOtp() {
+      document.getElementById('portalLoading').classList.add('d-none');
+      document.getElementById('portalMenuView').classList.add('d-none');
+      document.getElementById('otpLoginView').classList.remove('d-none');
+    }
+
+    function tampilkanPortalMenu(user) {
+      document.getElementById('portalLoading').classList.add('d-none');
+      document.getElementById('otpLoginView').classList.add('d-none');
+      document.getElementById('portalMenuView').classList.remove('d-none');
+
+      const userSlot = document.getElementById('userInfoBar');
+      userSlot.innerHTML = `
+        <div>
+          <div class="user-strip-name">👤 ${window.escapeHtml(user.nama)} (${window.escapeHtml(user.nik)})</div>
+          <div class="user-strip-meta">${window.escapeHtml(user.divisi)} • Level ${window.escapeHtml(user.level)} (${window.escapeHtml(user.role)})</div>
+        </div>
+        <button type="button" onclick="window.logoutAndRedirect()" class="btn-secondary" style="padding:5px 9px; font-size:11px; color:#c53030; border-color:#feb2b2; background:#fff5f5;">🚪 Keluar</button>
+      `;
+
+      const level = Number(user.level || 1);
+      const menus = [
+        { href: 'mor.html', icon: '📝', title: 'Form MOR', desc: 'Pengajuan pembelian barang baru', min: 1 },
+        { href: 'pb.html', icon: '📦', title: 'Form PB', desc: 'Ambil stok yang tersedia di rak', min: 1 },
+        { href: 'bm.html', icon: '📥', title: 'Restock (BM)', desc: 'Penerimaan barang masuk supplier', min: 2 },
+        { href: 'batal-sisa.html', icon: '🔒', title: 'Batal Sisa MOR', desc: 'Tutup sisa pesanan yang batal beli', min: 2 },
+        { href: 'stok.html', icon: '📊', title: 'Kartu Stok', desc: 'Pantau saldo stok, mutasi & opname', min: 1 },
+        { href: 'retur.html', icon: '🔄', title: 'Form Retur', desc: 'Kembalikan barang sisa proyek', min: 1 },
+        { href: 'file.html', icon: '📄', title: 'Arsip & Upload PDF', desc: 'Konversi gambar/PDF ke A4 Portrait', min: 2 },
+        { href: 'print.html', icon: '🖨️', title: 'Cetak Dokumen', desc: 'Print MOR / PB / Retur (+opsi TTD kosong)', min: 1 }
+      ].filter((m) => level >= m.min);
+
+      document.getElementById('portalMenuGrid').innerHTML = menus.map((m) => `
+        <a href="${m.href}" class="menu-tile">
+          <div class="menu-tile-icon">${m.icon}</div>
+          <div>
+            <div class="menu-tile-title">${m.title}</div>
+            <div class="menu-tile-desc">${m.desc}</div>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    function mulaiCooldownResend(detik) {
+      const btnResend = document.getElementById('btnResendOtp');
+      if (!btnResend) return;
+      if (resendCooldownTimer) clearInterval(resendCooldownTimer);
+
+      let sisa = detik;
+      btnResend.disabled = true;
+      btnResend.textContent = `⏳ Kirim Ulang (${sisa}d)`;
+
+      resendCooldownTimer = setInterval(() => {
+        sisa--;
+        if (sisa <= 0) {
+          clearInterval(resendCooldownTimer);
+          resendCooldownTimer = null;
+          btnResend.disabled = false;
+          btnResend.textContent = '🔄 Kirim Ulang OTP';
+        } else {
+          btnResend.textContent = `⏳ Kirim Ulang (${sisa}d)`;
+        }
+      }, 1000);
+    }
+
+    async function handleRequestOtp() {
+      const nikInput = document.getElementById('loginNik').value.trim().toUpperCase();
+      if (!nikInput || nikInput.length < 3) {
+        return Swal.fire('Perhatian', 'Masukkan NIK karyawan Anda yang valid.', 'warning');
+      }
+
+      const btnReq = document.getElementById('btnRequestOtp');
+      const btnResend = document.getElementById('btnResendOtp');
+      btnReq.disabled = true;
+      btnReq.innerHTML = '⏳ Mengirim OTP ke Telegram...';
+      if (btnResend) btnResend.disabled = true;
+
+      try {
+        const res = await window.apiCall('auth.requestOtp', { nik: nikInput }, { token: '', autoRedirectOnAuthError: false });
+        currentOtpNik = res.nik || nikInput;
+
+        document.getElementById('otpStep1').classList.add('d-none');
+        document.getElementById('otpStep2').classList.remove('d-none');
+        document.getElementById('otpSentInfo').innerHTML =
+          `✅ Kode OTP 6 digit telah dikirim ke Telegram untuk NIK <b>${window.escapeHtml(currentOtpNik)}</b> (${window.escapeHtml(res.namaMasked || '')}). Berlaku 5 menit.`;
+        document.getElementById('loginOtp').value = '';
+        document.getElementById('loginOtp').focus();
+        mulaiCooldownResend(45);
+      } catch (err) {
+        Swal.fire('Gagal Mengirim OTP', err.message, 'error');
+        if (btnResend) btnResend.disabled = false;
+      } finally {
+        btnReq.disabled = false;
+        btnReq.innerHTML = '📲 Kirim Kode OTP ke Telegram';
+      }
+    }
+
+    function kembaliKeStep1() {
+      if (resendCooldownTimer) {
+        clearInterval(resendCooldownTimer);
+        resendCooldownTimer = null;
+      }
+      document.getElementById('otpStep2').classList.add('d-none');
+      document.getElementById('otpStep1').classList.remove('d-none');
+      document.getElementById('loginNik').focus();
+    }
+
+    async function handleVerifyOtp() {
+      const otpVal = document.getElementById('loginOtp').value.trim();
+      const nikVal = currentOtpNik || document.getElementById('loginNik').value.trim().toUpperCase();
+
+      if (!/^\d{6}$/.test(otpVal)) {
+        return Swal.fire('Perhatian', 'Masukkan tepat 6 digit angka kode OTP dari Telegram.', 'warning');
+      }
+
+      const btn = document.getElementById('btnVerifyOtp');
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Memverifikasi OTP...';
+
+      try {
+        const res = await window.apiCall('auth.verifyOtp', { nik: nikVal, otp: otpVal }, { token: '', autoRedirectOnAuthError: false });
+        window.saveSessionToken(res.sessionToken);
+        window.APP_STATE.user = res.user;
+        tampilkanPortalMenu(res.user);
+      } catch (err) {
+        Swal.fire('Verifikasi Gagal', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '🔐 Verifikasi &amp; Masuk';
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cetak Dokumen - PT KARYA NAPTHA BELIDE</title>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    @page { size: A4 portrait; margin: 10mm 15mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif; font-size: 13px; margin: 0; padding: 14px; color: #000;
+      -webkit-print-color-adjust: exact; background: #f0f4f8;
+    }
+    .toolbar-print {
+      max-width: 794px; margin: 0 auto 14px auto; background: #fff; border: 1px solid #cbd5e0; border-radius: 10px;
+      padding: 12px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    .lookup-card {
+      max-width: 480px; margin: 30px auto; background: #fff; border-radius: 12px; padding: 20px;
+      border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.06); font-family: sans-serif;
+    }
+    .paper-sheet {
+      max-width: 794px; margin: 0 auto; background: #fff; padding: 18mm 14mm;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08); border-radius: 4px;
+    }
+    .no-box { border: 1.5px solid #000; padding: 4px 12px; border-radius: 6px; font-weight: bold; font-size: 13px; display: inline-block; white-space: nowrap; }
+    .doc-title { text-align: center; text-decoration: underline; font-size: 15px; font-weight: bold; margin: 12px 0 10px 0; text-transform: uppercase; }
+    .info-table { width: 100%; margin-bottom: 8px; border-collapse: collapse; font-size: 12px; }
+    .info-table td { padding: 2px 0; }
+    .main-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+    .main-table th, .main-table td { border: 1px solid #000; padding: 5px 6px; font-size: 11.5px; height: 21px; }
+    .main-table th { background: #fff; text-align: center; font-weight: bold; }
+    .sign-area { width: 100%; margin-top: 20px; border-collapse: collapse; }
+    .sign-area td { text-align: center; vertical-align: top; font-size: 12px; }
+    .sign-space { height: 56px; display: flex; align-items: center; justify-content: center; margin: 2px 0; }
+    .sign-img { max-height: 52px; max-width: 130px; object-fit: contain; display: block; margin: 0 auto; }
+    .uline { border-bottom: 1.5px solid #000; width: 150px; margin: 0 auto 3px auto; }
+    .btn-print { background: #2b6cb0; color: #fff; border: none; padding: 8px 16px; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .btn-back { background: #edf2f7; color: #2d3748; border: 1px solid #cbd5e0; padding: 8px 12px; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 12px; text-decoration: none; }
+    .d-none { display: none !important; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .paper-sheet { box-shadow: none; padding: 0; max-width: none; border-radius: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="authGate" class="lookup-card no-print" style="text-align:center;">
+    <div style="font-size:12.5px; color:#718096;">Memverifikasi sesi cetak...</div>
+  </div>
+
+  <div id="appRoot" class="d-none">
+    <!-- FORM CARI DOKUMEN (JIKA BUKA LANGSUNG TANPA ?id=) -->
+    <div id="lookupBox" class="lookup-card no-print d-none">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:#1a365d; font-size:16px;">🖨️ Cetak Dokumen Resmi</h3>
+        <a href="index.html?portal=1" class="btn-back" style="padding:5px 9px; font-size:11px;">🏠 Portal</a>
+      </div>
+      <p style="font-size:12px; color:#64748b; margin-bottom:10px;">Masukkan Nomor Dokumen (<code>MR-...</code>, <code>PB-...</code>, <code>RT-...</code>) atau ID Transaksi:</p>
+      <input type="text" id="inputDocId" placeholder="Contoh: MR-00001" style="width:100%; padding:9px 10px; border:1.5px solid #cbd5e0; border-radius:6px; font-size:13px; text-transform:uppercase; font-weight:bold; margin-bottom:10px;">
+      <label style="display:flex; align-items:center; gap:7px; font-size:12px; margin-bottom:12px; cursor:pointer;">
+        <input type="checkbox" id="chkBlankInit" style="width:15px; height:15px;">
+        <span>Cetak dengan kolom tanda tangan dikosongkan (TTD Basah)</span>
+      </label>
+      <button type="button" onclick="cariDanMuatPrint()" class="btn-print" style="width:100%; padding:10px;">🔍 Muat Dokumen untuk Dicetak</button>
+    </div>
+
+    <!-- TOOLBAR CETAK -->
+    <div id="printToolbar" class="toolbar-print no-print d-none">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <a href="index.html?portal=1" class="btn-back">🏠 Portal</a>
+        <button type="button" onclick="tampilkanPencarianLain()" class="btn-back">🔍 Dokumen Lain</button>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:bold; color:#9c4221; background:#fffaf0; border:1px solid #fbd38d; padding:6px 10px; border-radius:6px; cursor:pointer;">
+        <input type="checkbox" id="chkKosongkanTtd" onchange="renderDocumentHtml()" style="width:15px; height:15px; cursor:pointer;">
+        <span>Kosongkan Tanda Tangan (TTD Basah)</span>
+      </label>
+
+      <button type="button" class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    </div>
+
+    <!-- AREA KERTAS A4 -->
+    <div id="paperSheet" class="paper-sheet d-none"></div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    let currentPrintData = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const user = await window.initAuthenticatedPage({
+        minLevel: 1,
+        activeNav: '',
+        preserveParams: ['mode', 'id', 'blank']
+      });
+      if (!user) return;
+
+      const docId = window.getQueryParam('id');
+      const mode = window.getQueryParam('mode');
+      const blankParam = window.getQueryParam('blank') === '1';
+
+      document.getElementById('chkKosongkanTtd').checked = blankParam;
+      document.getElementById('chkBlankInit').checked = blankParam;
+
+      document.getElementById('inputDocId').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); cariDanMuatPrint(); }
+      });
+
+      if (docId) {
+        muatDokumenCetak(docId, mode);
+      } else {
+        document.getElementById('lookupBox').classList.remove('d-none');
+      }
+    });
+
+    function tampilkanPencarianLain() {
+      document.getElementById('printToolbar').classList.add('d-none');
+      document.getElementById('paperSheet').classList.add('d-none');
+      document.getElementById('lookupBox').classList.remove('d-none');
+      document.getElementById('inputDocId').focus();
+    }
+
+    function cariDanMuatPrint() {
+      const idVal = document.getElementById('inputDocId').value.trim().toUpperCase();
+      if (!idVal) return Swal.fire('Perhatian', 'Masukkan nomor dokumen terlebih dahulu.', 'warning');
+      document.getElementById('chkKosongkanTtd').checked = document.getElementById('chkBlankInit').checked;
+      muatDokumenCetak(idVal, '');
+    }
+
+    async function muatDokumenCetak(idTrx, mode) {
+      Swal.fire({ title: 'Memuat Dokumen Cetak...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      try {
+        currentPrintData = await window.apiCall('print.getData', { idTrx, mode });
+        Swal.close();
+        document.getElementById('lookupBox').classList.add('d-none');
+        document.getElementById('printToolbar').classList.remove('d-none');
+        document.getElementById('paperSheet').classList.remove('d-none');
+        renderDocumentHtml();
+      } catch (err) {
+        Swal.fire('Gagal Memuat Dokumen', err.message, 'error');
+        document.getElementById('lookupBox').classList.remove('d-none');
+      }
+    }
+
+    function safeDataImg(b64, cls, styleAttr) {
+      if (!b64 || !String(b64).startsWith('data:image/')) return '';
+      return `<img src="${b64}"${cls ? ` class="${cls}"` : ''}${styleAttr ? ` style="${styleAttr}"` : ''} onerror="this.style.display='none'">`;
+    }
+
+    function renderDocumentHtml() {
+      if (!currentPrintData) return;
+      const d = currentPrintData;
+      const h = d.header || {};
+      const details = d.details || [];
+      const mode = d.mode || 'MOR';
+      const blankTtd = document.getElementById('chkKosongkanTtd').checked;
+
+      const ttdLeft = blankTtd ? '' : safeDataImg(d.ttdPemohonBase64, 'sign-img', '');
+      const ttdRight = blankTtd ? '' : safeDataImg(d.ttdApproverBase64, 'sign-img', '');
+      const logoHtml = safeDataImg(d.logoBase64, '', 'max-height:55px; max-width:110px;');
+      const qrHtml = d.qrBase64 && String(d.qrBase64).startsWith('data:image/')
+        ? `${safeDataImg(d.qrBase64, '', 'width:75px; height:75px; display:block; margin:0 auto;')}<span style="font-size:8px; color:#718096;">Dokumen Sah PT KNB</span>`
+        : `<div style="border:1px solid #ccc; padding:4px; font-size:8px;">ID: ${window.escapeHtml(h.id_trx)}</div>`;
+
+      const minRows = Math.max(10, details.length);
+      let docTitle = 'MATERIAL ORDER REQUEST';
+      let leftSignLabel = 'Diminta Oleh,';
+      let rightSignLabel = 'Disetujui Oleh,';
+      let tableHead = '';
+      let tableRows = '';
+      let infoHtml = '';
+
+      if (mode === 'MOR') {
+        docTitle = 'MATERIAL ORDER REQUEST';
+        leftSignLabel = 'Diminta Oleh,';
+        rightSignLabel = 'Disetujui Oleh,';
+        infoHtml = `
+          <table class="info-table">
+            <tr>
+              <td style="width:15%;">Departemen</td><td style="width:35%;">: ${window.escapeHtml(h.dept_pemohon || '-')}</td>
+              <td style="width:15%;">Tanggal</td><td style="width:35%;">: ${window.escapeHtml(h.tanggalFormatted || '-')}</td>
+            </tr>
+          </table>`;
+        tableHead = `<tr><th style="width:35px;">No</th><th>NAMA BARANG</th><th style="width:75px;">JUMLAH</th><th style="width:75px;">SATUAN</th><th style="width:90px;">TGL DTG</th><th>KETERANGAN</th></tr>`;
+        for (let i = 0; i < minRows; i++) {
+          if (i < details.length) {
+            const it = details[i];
+            tableRows += `<tr><td align="center">${i + 1}</td><td><b>${window.escapeHtml(it.nama_barang)}</b></td><td align="center">${window.escapeHtml(it.qty)}</td><td align="center">${window.escapeHtml(it.satuan)}</td><td align="center">${window.escapeHtml(it.tgl_mutasi || '-')}</td><td>${window.escapeHtml(it.keterangan_spek || '-')}</td></tr>`;
+          } else {
+            tableRows += '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
+          }
+        }
+      } else if (mode === 'PB') {
+        docTitle = 'PERMINTAAN BARANG';
+        leftSignLabel = 'Diminta Oleh,';
+        rightSignLabel = 'Diberikan Oleh,';
+        infoHtml = `
+          <table class="info-table">
+            <tr><td style="width:100px;">Departemen</td><td>: ${window.escapeHtml(h.dept_pemohon || '-')}</td></tr>
+            <tr><td>Tanggal</td><td>: ${window.escapeHtml(h.tanggalFormatted || '-')}</td></tr>
+          </table>`;
+        tableHead = `<tr><th style="width:35px;">No</th><th>NAMA BARANG</th><th style="width:90px;">JUMLAH</th><th style="width:90px;">SATUAN</th><th>KETERANGAN</th></tr>`;
+        for (let i = 0; i < minRows; i++) {
+          if (i < details.length) {
+            const it = details[i];
+            tableRows += `<tr><td align="center">${i + 1}</td><td><b>${window.escapeHtml(it.nama_barang)}</b></td><td align="center">${window.escapeHtml(it.qty)}</td><td align="center">${window.escapeHtml(it.satuan)}</td><td>${window.escapeHtml(it.keterangan_spek || '-')}</td></tr>`;
+          } else {
+            tableRows += '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
+          }
+        }
+      } else {
+        docTitle = 'PENGEMBALIAN BARANG (RETUR SISA)';
+        leftSignLabel = 'Diserahkan Oleh,';
+        rightSignLabel = 'Diterima Kembali,';
+        infoHtml = `
+          <table class="info-table">
+            <tr>
+              <td style="width:15%;">Departemen</td><td style="width:35%;">: ${window.escapeHtml(h.dept_pemohon || '-')}</td>
+              <td style="width:18%;">Ref. Surat PB</td><td style="width:32%;">: <b>${window.escapeHtml(h.no_pb_asal || '-')}</b></td>
+            </tr>
+            <tr>
+              <td>Tanggal Retur</td><td>: ${window.escapeHtml(h.tanggalFormatted || '-')}</td>
+              <td>Keperluan Asal</td><td>: ${window.escapeHtml(h.keperluan || '-')}</td>
+            </tr>
+          </table>`;
+        tableHead = `<tr><th style="width:35px;">No</th><th>NAMA BARANG</th><th style="width:75px;">QTY RETUR</th><th style="width:75px;">SATUAN</th><th style="width:90px;">KONDISI</th><th>ALASAN / KETERANGAN</th></tr>`;
+        for (let i = 0; i < minRows; i++) {
+          if (i < details.length) {
+            const it = details[i];
+            tableRows += `<tr><td align="center">${i + 1}</td><td><b>${window.escapeHtml(it.nama_barang)}</b></td><td align="center"><b>${window.escapeHtml(it.qty)}</b></td><td align="center">${window.escapeHtml(it.satuan)}</td><td align="center">${window.escapeHtml(it.kondisi || 'Bagus')}</td><td>${window.escapeHtml(it.keterangan_spek || '-')}</td></tr>`;
+          } else {
+            tableRows += '<tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>';
+          }
+        }
+      }
+
+      document.getElementById('paperSheet').innerHTML = `
+        <table style="width:100%; border-collapse:collapse; margin-bottom:14px;">
+          <tr>
+            <td style="width:20%; text-align:left;">${logoHtml}</td>
+            <td style="width:60%; text-align:center;">
+              <h2 style="margin:0; font-size:16px;">${window.escapeHtml(d.companyName || 'PT. KARYA NAPTHA BELIDE')}</h2>
+              <p style="margin:2px 0 0 0; font-style:italic; font-size:11px;">${window.escapeHtml(d.companyTagline || 'Chemical System')}</p>
+            </td>
+            <td style="width:20%; text-align:right;"><div class="no-box">NO : ${window.escapeHtml(h.no_dokumen || h.kd_trx)}</div></td>
+          </tr>
+        </table>
+
+        ${mode === 'PB' ? `${infoHtml}<div class="doc-title">${docTitle}</div>` : `<div class="doc-title">${docTitle}</div>${infoHtml}`}
+
+        <table class="main-table">
+          <thead>${tableHead}</thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+
+        <table class="sign-area">
+          <tr>
+            <td style="width:38%;">
+              <div>${leftSignLabel}</div>
+              <div class="sign-space">${ttdLeft}</div>
+              <div class="uline"></div>
+              <div><b>${window.escapeHtml(h.nama_pemohon || '-')}</b></div>
+            </td>
+            <td style="width:24%; vertical-align:middle;">${qrHtml}</td>
+            <td style="width:38%;">
+              <div>${rightSignLabel}</div>
+              <div class="sign-space">${ttdRight}</div>
+              <div class="uline"></div>
+              <div><b>${window.escapeHtml(h.pic_approver || (mode === 'MOR' ? 'Supervisor' : 'Petugas Gudang'))}</b></div>
+              <div style="font-size:10px; color:#333; margin-top:2px;">Tgl: ${window.escapeHtml(h.waktuApprovalFormatted || '-')}</div>
+            </td>
+          </tr>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>
