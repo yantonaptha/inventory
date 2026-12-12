@@ -6,7 +6,7 @@
  */
 
 // WAJIB DIISI: URL Web App Deployment Google Apps Script (/exec)
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyzxGZ1pixTDt3pc5Av6FjSIdnTG8sEolEAEs-mtsX48htAqNeedY_7nhidanfgCSKm/exec';
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxbjBBuNmuuZ8avY1YMprNQV2h7m_wMvMo84SnZNidKg31H-j1U7w2VZ8UhDV4rKB48/exec';
 
 const STORAGE_KEYS = Object.freeze({
   SESSION_TOKEN: 'knb_wms_session_token'
