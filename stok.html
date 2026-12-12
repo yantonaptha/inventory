@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kartu Stok &amp; Master Barang - PT KARYA NAPTHA BELIDE</title>
+  <link rel="stylesheet" href="shared.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    .filter-box-stock {
+      background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px; margin-bottom: 10px;
+    }
+    .switch-wrap { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+    .switch-input { display: none; }
+    .switch-slider {
+      width: 36px; height: 20px; background: #cbd5e0; border-radius: 20px; position: relative; transition: 0.2s;
+    }
+    .switch-slider::before {
+      content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: 0.2s;
+    }
+    .switch-input:checked + .switch-slider { background: #3182ce; }
+    .switch-input:checked + .switch-slider::before { transform: translateX(16px); }
+    .switch-text { font-size: 11px; font-weight: 700; color: #4a5568; white-space: nowrap; }
+    .pagination-bar-stock {
+      display: flex; justify-content: space-between; align-items: center; background: #ffffff;
+      border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; font-size: 11.5px;
+    }
+    .item-card-stock {
+      background: #ffffff; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .stock-pill-badge {
+      color: #ffffff; font-weight: 800; font-size: 11px; padding: 3px 10px; border-radius: 12px;
+      white-space: nowrap; display: inline-block;
+    }
+    .bank-mutation-item {
+      background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; margin-bottom: 7px;
+    }
+    .badge-bank {
+      color: #ffffff; font-weight: 800; font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      display: inline-block; text-align: center; min-width: 26px;
+    }
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000;
+      display: flex; justify-content: center; align-items: center; padding: 12px;
+    }
+    .modal-card {
+      background: #ffffff; width: 100%; max-width: 440px; border-radius: 12px; padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25); border: 1px solid #e2e8f0; max-height: 90vh; overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <div id="authGate">
+      <div class="card" style="text-align:center; padding:25px 15px;">
+        <div class="spinner"></div>
+        <div style="font-size:12px; color:#718096;">Memverifikasi sesi pengguna...</div>
+      </div>
+    </div>
+
+    <div id="appRoot" class="d-none">
+      <div class="card">
+        <div class="brand-header">
+          <div class="brand-title">PT KARYA NAPTHA BELIDE</div>
+          <div class="brand-sub">WMS &amp; Inventory Management System</div>
+        </div>
+
+        <div id="userInfoBar" class="user-strip"></div>
+        <nav id="topNavBar" class="nav-scroll"></nav>
+
+        <!-- 1. HALAMAN KARTU STOK -->
+        <div id="contentDashboard">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+            <div>
+              <div class="header-title" style="text-align:left; font-size:15px; margin-bottom:2px;">KARTU STOK &amp; MASTER BARANG</div>
+              <div style="font-size:10.5px; color:#718096;">Daftar inventaris urut A-Z &amp; monitoring stok</div>
+            </div>
+            <button type="button" id="btnAddBarangMaster" onclick="bukaModalAddBarang()" style="display:none; background:#3182ce; color:#fff; border:none; padding:7px 12px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
+              + Tambah Barang
+            </button>
+          </div>
+
+          <div class="filter-box-stock">
+            <div style="display:grid; grid-template-columns:1fr 1.3fr; gap:8px; margin-bottom:8px; align-items:center;">
+              <div style="border:1px solid #cbd5e0; border-radius:6px; padding:5px 8px; background:#f8fafc;">
+                <label class="switch-wrap">
+                  <input type="checkbox" id="filterKritisSwitch" class="switch-input">
+                  <span class="switch-slider"></span>
+                  <span class="switch-text">Stok &le; Min</span>
+                </label>
+              </div>
+              <select id="filterKategoriSelect" class="form-select" style="padding:6px 8px; font-size:11.5px;">
+                <option value="">Cari kategori...</option>
+                <option value="Dapur">Dapur</option>
+                <option value="Gudang">Gudang</option>
+                <option value="Install">Install</option>
+                <option value="Kantor">Kantor</option>
+                <option value="Maint">Maint</option>
+                <option value="Produksi">Produksi</option>
+                <option value="Umum">Umum</option>
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px; margin-bottom:8px;">
+              <input type="text" id="searchStokInput" class="form-input" placeholder="Cari kode atau nama..." style="padding:6px 10px; font-size:11.5px;">
+              <select id="filterRakSelect" class="form-select" style="padding:6px 8px; font-size:11.5px;">
+                <option value="">Semua Rak...</option>
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button type="button" onclick="filterDanRenderStok()" style="background:#0ea5e9; color:#fff; border:none; padding:7px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">🔍 Cari</button>
+              <button type="button" onclick="resetFilterStok()" style="background:#64748b; color:#fff; border:none; padding:7px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">🔄 Reset</button>
+            </div>
+          </div>
+
+          <div class="pagination-bar-stock">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <select id="perPageSelect" onchange="gantiPageSize(this.value)" style="border:1px solid #cbd5e0; border-radius:4px; padding:2px 4px; font-size:11px; font-weight:bold;">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <span id="pageInfoText" style="color:#4a5568; font-weight:600;">Show 0-0 of 0</span>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button type="button" id="btnPrevPage" onclick="prevPage()" style="background:#edf2f7; color:#4a5568; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Prev</button>
+              <button type="button" id="btnNextPage" onclick="nextPage()" style="background:#edf2f7; color:#4a5568; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Next</button>
+            </div>
+          </div>
+
+          <div id="loadingStokList" style="text-align:center; padding:25px 0;">
+            <div class="spinner"></div>
+            <div style="font-size:11.5px; color:#718096;">Menghitung Saldo Stok A-Z...</div>
+          </div>
+
+          <div id="stockCardContainer" style="display:none;"></div>
+
+          <div id="btnSaveOpnameWrapper" style="display:none; margin-top:10px;">
+            <button type="button" class="btn-submit" id="btnBulkOpnameSubmit" onclick="prosesSimpanBulkOpname()" style="background:#2563eb;">
+              💾 Simpan Update Stok Opname (Bulk Save)
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. HALAMAN BUKU MUTASI -->
+        <div id="contentHalamanMutasi" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+            <button type="button" onclick="kembaliKeKartuStok()" class="btn-secondary">⬅️ Kembali</button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" id="btnExportMutasi" onclick="downloadExportMutasi()" style="background:#10b981; border:none; color:#fff; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">
+                📥 Export Excel
+              </button>
+              <div id="mutasiBadgeFisik" class="stock-pill-badge" style="background:#38a169;">Fisik: 0</div>
+            </div>
+          </div>
+
+          <div style="background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span id="mutasiKodeDisplay" style="font-weight:800; color:#2563eb; font-family:monospace; font-size:13px;">ALT-00000</span>
+              <span id="mutasiRakDisplay" style="font-size:11px; font-weight:bold; color:#4a5568;">Rak: -</span>
+            </div>
+            <div id="mutasiNamaDisplay" style="font-weight:800; color:#1e293b; font-size:13.5px; margin-top:2px;">NAMA BARANG</div>
+            <div style="font-size:10.5px; color:#718096; margin-top:2px;">
+              <span id="mutasiKategoriDisplay">Umum</span> | Min. Stok: <span id="mutasiMinDisplay">0</span>
+            </div>
+          </div>
+
+          <div class="filter-box-stock">
+            <div style="margin-bottom:6px;">
+              <select id="filterMutasiKategori" class="form-select" style="padding:6px 8px; font-size:11.5px;">
+                <option value="">Semua Mutasi Transaksi...</option>
+                <option value="PB">🔴 PB (Pengambilan Keluar)</option>
+                <option value="RS">🟢 RS (Restok / Masuk BM)</option>
+                <option value="RT">🔵 RT (Retur Sisa Barang)</option>
+                <option value="MR">🟡 MR (Order Belanja MOR)</option>
+                <option value="BS">⚪ BS (Batal Sisa MOR)</option>
+                <option value="OP">🟣 OP/SA (Opname / Stok Awal)</option>
+              </select>
+            </div>
+            <div style="margin-bottom:6px;">
+              <input type="text" id="filterMutasiKeyword" class="form-input" placeholder="Cari no dokumen / PIC / keterangan..." style="padding:6px 10px; font-size:11.5px;">
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button type="button" onclick="filterDanRenderMutasiBank()" style="background:#0ea5e9; color:#fff; border:none; padding:6px; border-radius:6px; font-size:11.5px; font-weight:bold; cursor:pointer;">🔍 Cari</button>
+              <button type="button" onclick="resetFilterMutasiBank()" style="background:#64748b; color:#fff; border:none; padding:6px; border-radius:6px; font-size:11.5px; font-weight:bold; cursor:pointer;">🔄 Reset</button>
+            </div>
+          </div>
+
+          <div class="pagination-bar-stock">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <select id="mutasiPerPageSelect" onchange="gantiMutasiPageSize(this.value)" style="border:1px solid #cbd5e0; border-radius:4px; padding:2px 4px; font-size:11px; font-weight:bold;">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <span id="mutasiPageInfoText" style="color:#4a5568; font-weight:600;">Show 0-0 of 0</span>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button type="button" id="btnPrevMutasi" onclick="prevMutasiPage()" style="background:#edf2f7; color:#4a5568; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Prev</button>
+              <button type="button" id="btnNextMutasi" onclick="nextMutasiPage()" style="background:#edf2f7; color:#4a5568; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Next</button>
+            </div>
+          </div>
+
+          <div id="loadingMutasiList" style="text-align:center; padding:25px 0;">
+            <div class="spinner"></div>
+            <div style="font-size:11.5px; color:#718096;">Menghitung Buku Mutasi Saldo...</div>
+          </div>
+
+          <div id="mutasiBankHost" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADD / EDIT MASTER BARANG -->
+  <div id="modalMasterBarang" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #edf2f7; padding-bottom:8px; margin-bottom:12px;">
+        <div style="font-weight:800; font-size:14px; color:#1a365d;">📦 Add / Edit Data Barang</div>
+        <button type="button" onclick="tutupModalBarang()" style="background:none; border:none; font-size:16px; color:#718096; cursor:pointer;">✖</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Kode Barang:</label>
+        <input type="text" id="m_kodeBarang" class="form-input" readonly style="background:#f7fafc; font-family:monospace; font-weight:bold; color:#2b6cb0;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Barang:</label>
+        <input type="text" id="m_namaBarang" class="form-input" placeholder="Contoh: POMPA DOSING LEO 0.5 HP" style="font-weight:bold; text-transform:uppercase;">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-group">
+          <label class="form-label">Kategori:</label>
+          <select id="m_kategori" class="form-select">
+            <option value="Dapur">Dapur</option>
+            <option value="Gudang">Gudang</option>
+            <option value="Install">Install</option>
+            <option value="Kantor">Kantor</option>
+            <option value="Maint">Maint</option>
+            <option value="Produksi">Produksi</option>
+            <option value="Umum" selected>Umum</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Satuan Standar:</label>
+          <select id="m_satuan" class="form-select">
+            <option value="BUAH" selected>BUAH</option>
+            <option value="SET">SET</option>
+            <option value="UNIT">UNIT</option>
+            <option value="METER">METER</option>
+            <option value="ROLL">ROLL</option>
+            <option value="BATANG">BATANG</option>
+            <option value="PCS">PCS</option>
+            <option value="LITER">LITER</option>
+            <option value="KG">KG</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-group">
+          <label class="form-label">Min. Stok (Alarm):</label>
+          <input type="number" id="m_minStok" class="form-input" value="1" min="0" step="any" style="text-align:center; font-weight:bold;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Lokasi Rak:</label>
+          <input type="text" id="m_lokasiRak" class="form-input" placeholder="Contoh: RAK-A1" style="text-transform:uppercase;">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status Barang:</label>
+        <select id="m_statusAktif" class="form-select">
+          <option value="Aktif" selected>🟢 Aktif</option>
+          <option value="Non-Aktif">🔴 Non-Aktif</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button type="button" id="btnSimpanMasterBarang" class="btn-submit" onclick="prosesSimpanModalBarang()" style="flex:2; margin-top:0;">💾 Simpan Data</button>
+        <button type="button" onclick="tutupModalBarang()" class="btn-secondary" style="flex:1; justify-content:center;">✖ Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    let currentUser = null;
+    let rawStockList = [];
+    let currentFilteredList = [];
+    let currentPage = 1;
+    let pageSize = 10;
+    let stokOpnameChanges = {};
+
+    let rawMutasiList = [];
+    let filteredMutasiList = [];
+    let mutasiCurrentPage = 1;
+    let mutasiPageSize = 10;
+    let currentMutasiKode = '';
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      currentUser = await window.initAuthenticatedPage({ minLevel: 1, activeNav: 'stok' });
+      if (!currentUser) return;
+
+      document.getElementById('searchStokInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); filterDanRenderStok(); }
+      });
+      document.getElementById('filterMutasiKeyword').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); filterDanRenderMutasiBank(); }
+      });
+
+      initDashboardStok();
+    });
+
+    function isSupervisorOrGudang() {
+      return Boolean(currentUser && Number(currentUser.level || 1) >= 2);
+    }
+
+    async function initDashboardStok() {
+      const canEdit = isSupervisorOrGudang();
+      document.getElementById('btnAddBarangMaster').style.display = canEdit ? 'inline-block' : 'none';
+      document.getElementById('loadingStokList').style.display = 'block';
+      document.getElementById('stockCardContainer').style.display = 'none';
+      document.getElementById('btnSaveOpnameWrapper').style.display = 'none';
+      stokOpnameChanges = {};
+      updateTampilanTombolBulk();
+
+      try {
+        const list = await window.apiCall('stok.list');
+        rawStockList = list || [];
+        muatOpsiRakOtomatis(rawStockList);
+        currentFilteredList = rawStockList.slice();
+        document.getElementById('loadingStokList').style.display = 'none';
+        document.getElementById('stockCardContainer').style.display = 'block';
+        document.getElementById('btnSaveOpnameWrapper').style.display = canEdit ? 'block' : 'none';
+        currentPage = 1;
+        renderPaginatedStock();
+      } catch (err) {
+        document.getElementById('loadingStokList').innerHTML =
+          `<div style="color:#c53030; font-size:12px;">Gagal memuat stok: ${window.escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function muatOpsiRakOtomatis(list) {
+      const rakSet = new Set();
+      list.forEach((it) => {
+        const r = String(it.lokasiRak || '').trim();
+        if (r && r !== '-') rakSet.add(r);
+      });
+      const selectRak = document.getElementById('filterRakSelect');
+      selectRak.innerHTML = '<option value="">Semua Rak...</option>' +
+        Array.from(rakSet).sort().map((r) => `<option value="${window.escapeHtml(r.toLowerCase())}">${window.escapeHtml(r)}</option>`).join('');
+    }
+
+    function filterDanRenderStok() {
+      const q = document.getElementById('searchStokInput').value.trim().toLowerCase();
+      const kat = document.getElementById('filterKategoriSelect').value.trim().toLowerCase();
+      const rak = document.getElementById('filterRakSelect').value.trim().toLowerCase();
+      const isKritis = document.getElementById('filterKritisSwitch').checked;
+
+      currentFilteredList = rawStockList.filter((it) => {
+        if (isKritis && it.stokFisik > it.minStok) return false;
+        if (kat && (it.kategori || '').toLowerCase() !== kat) return false;
+        if (rak && String(it.lokasiRak || '').trim().toLowerCase() !== rak) return false;
+        if (q) {
+          if (!(it.namaBarang || '').toLowerCase().includes(q) && !(it.kodeBarang || '').toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      renderPaginatedStock();
+    }
+
+    function resetFilterStok() {
+      document.getElementById('searchStokInput').value = '';
+      document.getElementById('filterKategoriSelect').value = '';
+      document.getElementById('filterRakSelect').value = '';
+      document.getElementById('filterKritisSwitch').checked = false;
+      currentFilteredList = rawStockList.slice();
+      currentPage = 1;
+      renderPaginatedStock();
+    }
+
+    function gantiPageSize(val) { pageSize = parseInt(val, 10) || 10; currentPage = 1; renderPaginatedStock(); }
+    function prevPage() { if (currentPage > 1) { currentPage--; renderPaginatedStock(); } }
+    function nextPage() {
+      const totalPages = Math.ceil(currentFilteredList.length / pageSize) || 1;
+      if (currentPage < totalPages) { currentPage++; renderPaginatedStock(); }
+    }
+
+    function renderPaginatedStock() {
+      const totalItems = currentFilteredList.length;
+      const totalPages = Math.ceil(totalItems / pageSize) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIndex = (currentPage - 1) * pageSize;
+      const endIndex = Math.min(startIndex + pageSize, totalItems);
+      document.getElementById('pageInfoText').innerText = totalItems === 0 ? 'Show 0-0 of 0' : `Show ${startIndex + 1}-${endIndex} of ${totalItems}`;
+      document.getElementById('btnPrevPage').disabled = (currentPage <= 1);
+      document.getElementById('btnNextPage').disabled = (currentPage >= totalPages || totalItems === 0);
+
+      renderCards(currentFilteredList.slice(startIndex, endIndex));
+    }
+
+    function renderCards(list) {
+      const host = document.getElementById('stockCardContainer');
+      if (!list || list.length === 0) {
+        host.innerHTML = '<div style="text-align:center; padding:20px; font-size:12px; color:#718096; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">Tidak ada data barang yang sesuai filter.</div>';
+        return;
+      }
+
+      const canEdit = isSupervisorOrGudang();
+      host.innerHTML = list.map((it) => {
+        let statusColor = '#38a169';
+        if (it.stokFisik <= 0) statusColor = '#e53e3e';
+        else if (it.stokFisik <= it.minStok) statusColor = '#dd6b20';
+
+        const opnameData = stokOpnameChanges[it.kodeBarang];
+        const valTampil = (opnameData !== undefined) ? opnameData.stokBaru : it.stokFisik;
+        const isModified = (opnameData !== undefined);
+
+        const kodeEsc = window.escapeHtml(it.kodeBarang);
+        const namaEsc = window.escapeHtml(it.namaBarang);
+        const katEsc = window.escapeHtml(it.kategori);
+        const rakEsc = window.escapeHtml(it.lokasiRak || '-');
+        const satEsc = window.escapeHtml(it.satuan);
+
+        const opnameControls = canEdit
+          ? `<div style="display:flex; align-items:center; gap:6px;">
+               <span style="font-size:11px; font-weight:700; color:#4a5568;">Set Opname:</span>
+               <input type="number" value="${valTampil}" data-origin="${it.stokFisik}" data-kode="${kodeEsc}" data-nama="${namaEsc}" data-satuan="${satEsc}" min="0" step="any" oninput="catatPerubahanOpname(this)"
+                      style="width:75px; padding:3px 6px; font-size:11.5px; text-align:center; font-weight:800; color:#1a365d; background:${isModified ? '#eff6ff' : '#f8fafc'}; border:1.5px solid ${isModified ? '#2563eb' : '#cbd5e0'}; border-radius:4px; outline:none;">
+             </div>`
+          : `<div style="font-size:10.5px; color:#718096;">Siap Pakai: <b>${it.siapPakai} ${satEsc}</b></div>`;
+
+        const editBtn = canEdit
+          ? `<button type="button" data-kode="${kodeEsc}" onclick="bukaModalEditBarangDirect(this.getAttribute('data-kode'))" style="background:none; border:none; color:#eab308; font-size:16px; cursor:pointer; padding:2px;" title="Edit Data Master">✏️</button>`
+          : '';
+
+        return `
+          <div class="item-card-stock" style="border:2px solid ${statusColor};">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:800; color:#2563eb; font-family:monospace; font-size:13px;">${kodeEsc}</span>
+              <span class="stock-pill-badge" style="background:${statusColor};">${it.stokFisik} ${satEsc}</span>
+            </div>
+            <div style="font-weight:800; color:#1e293b; font-size:13px; margin:4px 0 2px 0;">${namaEsc}</div>
+            <div style="font-size:11px; color:#64748b;">${katEsc} | Rak: ${rakEsc} | Min: ${it.minStok} ${satEsc}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:6px; border-top:1px dashed #e2e8f0;">
+              ${opnameControls}
+              <div style="display:flex; align-items:center; gap:6px;">
+                <button type="button" data-kode="${kodeEsc}" onclick="bukaHalamanMutasi(this.getAttribute('data-kode'))" style="background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; font-size:11px; font-weight:bold; padding:4px 8px; border-radius:6px; cursor:pointer;">📊 Mutasi</button>
+                ${editBtn}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function catatPerubahanOpname(inputEl) {
+      const kodeBarang = inputEl.getAttribute('data-kode');
+      const originVal = parseFloat(inputEl.getAttribute('data-origin')) || 0;
+      const currentVal = parseFloat(inputEl.value);
+
+      if (isNaN(currentVal) || currentVal < 0 || currentVal === originVal) {
+        delete stokOpnameChanges[kodeBarang];
+        inputEl.style.borderColor = (currentVal < 0) ? '#e53e3e' : '#cbd5e0';
+        inputEl.style.background = (currentVal < 0) ? '#fff5f5' : '#f8fafc';
+      } else {
+        stokOpnameChanges[kodeBarang] = {
+          kodeBarang,
+          namaBarang: inputEl.getAttribute('data-nama'),
+          satuan: inputEl.getAttribute('data-satuan'),
+          stokBaru: currentVal,
+          alasan: 'Stock Opname Fisik'
+        };
+        inputEl.style.borderColor = '#2563eb';
+        inputEl.style.background = '#eff6ff';
+      }
+      updateTampilanTombolBulk();
+    }
+
+    function updateTampilanTombolBulk() {
+      const count = Object.keys(stokOpnameChanges).length;
+      const btn = document.getElementById('btnBulkOpnameSubmit');
+      if (!btn) return;
+      if (count > 0) {
+        btn.innerHTML = `💾 Simpan Update Stok Opname (${count} Barang Diubah)`;
+        btn.style.background = '#16a34a';
+      } else {
+        btn.innerHTML = '💾 Simpan Update Stok Opname (Bulk Save)';
+        btn.style.background = '#2563eb';
+      }
+    }
+
+    async function prosesSimpanBulkOpname() {
+      if (!isSupervisorOrGudang()) return Swal.fire('Akses Ditolak', 'Hanya Level 2+ yang dapat melakukan Stok Opname.', 'error');
+      const changes = Object.values(stokOpnameChanges);
+      if (changes.length === 0) return Swal.fire('Info', 'Belum ada angka stok opname valid yang diubah.', 'info');
+
+      const resConfirm = await Swal.fire({
+        title: `Update ${changes.length} Stok Barang?`,
+        text: 'Nilai stok fisik baru akan langsung diterapkan ke sistem mutasi.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#2563eb',
+        confirmButtonText: 'Ya, Simpan Opname',
+        cancelButtonText: 'Batal'
+      });
+      if (!resConfirm.isConfirmed) return;
+
+      const btnBulk = document.getElementById('btnBulkOpnameSubmit');
+      btnBulk.disabled = true;
+      btnBulk.innerHTML = '⏳ Memproses...';
+
+      Swal.fire({ title: 'Memperbarui Stok...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      try {
+        const resp = await window.apiCall('stok.saveOpnameBulk', { items: changes });
+        stokOpnameChanges = {};
+        Swal.fire({ icon: 'success', title: 'Berhasil!', text: `${resp.totalUpdated} barang berhasil disesuaikan stok fisiknya.`, timer: 2500, showConfirmButton: false });
+        initDashboardStok();
+      } catch (err) {
+        Swal.fire('Gagal', err.message, 'error');
+      } finally {
+        btnBulk.disabled = false;
+        updateTampilanTombolBulk();
+      }
+    }
+
+    async function bukaHalamanMutasi(kodeBarang) {
+      currentMutasiKode = kodeBarang;
+      document.getElementById('contentDashboard').style.display = 'none';
+      document.getElementById('contentHalamanMutasi').style.display = 'block';
+      document.getElementById('loadingMutasiList').style.display = 'block';
+      document.getElementById('mutasiBankHost').style.display = 'none';
+      document.getElementById('filterMutasiKategori').value = '';
+      document.getElementById('filterMutasiKeyword').value = '';
+
+      try {
+        const res = await window.apiCall('stok.getMutasi', { kodeBarang });
+        document.getElementById('loadingMutasiList').style.display = 'none';
+        const m = res.master;
+        document.getElementById('mutasiKodeDisplay').innerText = m.kode;
+        document.getElementById('mutasiNamaDisplay').innerText = m.nama;
+        document.getElementById('mutasiKategoriDisplay').innerText = m.kategori;
+        document.getElementById('mutasiRakDisplay').innerText = `Rak: ${m.lokasiRak || '-'}`;
+        document.getElementById('mutasiMinDisplay').innerText = `${m.minStok} ${m.satuan}`;
+        document.getElementById('mutasiBadgeFisik').innerText = `Fisik: ${m.saldoTerkini} ${m.satuan}`;
+
+        rawMutasiList = res.data || [];
+        filteredMutasiList = rawMutasiList.slice();
+        mutasiCurrentPage = 1;
+        document.getElementById('mutasiBankHost').style.display = 'block';
+        renderPaginatedMutasi();
+      } catch (err) {
+        document.getElementById('loadingMutasiList').innerHTML =
+          `<div style="color:#c53030; font-size:12px;">Gagal memuat mutasi: ${window.escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function kembaliKeKartuStok() {
+      document.getElementById('contentHalamanMutasi').style.display = 'none';
+      document.getElementById('contentDashboard').style.display = 'block';
+    }
+
+    function filterDanRenderMutasiBank() {
+      const kat = document.getElementById('filterMutasiKategori').value.trim();
+      const q = document.getElementById('filterMutasiKeyword').value.trim().toLowerCase();
+      filteredMutasiList = rawMutasiList.filter((it) => {
+        if (kat && it.badgeKode !== kat) return false;
+        if (q) {
+          if (!(it.noDok || '').toLowerCase().includes(q) && !(it.ket || '').toLowerCase().includes(q) && !(it.pic || '').toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+      mutasiCurrentPage = 1;
+      renderPaginatedMutasi();
+    }
+
+    function resetFilterMutasiBank() {
+      document.getElementById('filterMutasiKategori').value = '';
+      document.getElementById('filterMutasiKeyword').value = '';
+      filteredMutasiList = rawMutasiList.slice();
+      mutasiCurrentPage = 1;
+      renderPaginatedMutasi();
+    }
+
+    function gantiMutasiPageSize(val) { mutasiPageSize = parseInt(val, 10) || 10; mutasiCurrentPage = 1; renderPaginatedMutasi(); }
+    function prevMutasiPage() { if (mutasiCurrentPage > 1) { mutasiCurrentPage--; renderPaginatedMutasi(); } }
+    function nextMutasiPage() {
+      const totalPages = Math.ceil(filteredMutasiList.length / mutasiPageSize) || 1;
+      if (mutasiCurrentPage < totalPages) { mutasiCurrentPage++; renderPaginatedMutasi(); }
+    }
+
+    function renderPaginatedMutasi() {
+      const totalItems = filteredMutasiList.length;
+      const totalPages = Math.ceil(totalItems / mutasiPageSize) || 1;
+      if (mutasiCurrentPage > totalPages) mutasiCurrentPage = totalPages;
+      if (mutasiCurrentPage < 1) mutasiCurrentPage = 1;
+
+      const startIndex = (mutasiCurrentPage - 1) * mutasiPageSize;
+      const endIndex = Math.min(startIndex + mutasiPageSize, totalItems);
+      document.getElementById('mutasiPageInfoText').innerText = totalItems === 0 ? 'Show 0-0 of 0' : `Show ${startIndex + 1}-${endIndex} of ${totalItems}`;
+      document.getElementById('btnPrevMutasi').disabled = (mutasiCurrentPage <= 1);
+      document.getElementById('btnNextMutasi').disabled = (mutasiCurrentPage >= totalPages || totalItems === 0);
+
+      renderMutasiBankList(filteredMutasiList.slice(startIndex, endIndex));
+    }
+
+    function renderMutasiBankList(list) {
+      const host = document.getElementById('mutasiBankHost');
+      if (!list || list.length === 0) {
+        host.innerHTML = '<div style="text-align:center; padding:20px; font-size:12px; color:#718096; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">Belum ada catatan mutasi transaksi yang sesuai filter.</div>';
+        return;
+      }
+
+      host.innerHTML = list.map((it) => {
+        const pdfLinkHtml = (it.linkPdf && it.linkPdf !== '-' && (it.linkPdf.startsWith('https://') || it.linkPdf.startsWith('http://')))
+          ? `<a href="${window.escapeHtml(it.linkPdf)}" target="_blank" style="color:#2563eb; text-decoration:none; font-size:10px; font-weight:bold; margin-left:6px;">📄 PDF</a>`
+          : '';
+        const printBtnHtml = /^(MR|PB|RT)-/i.test(it.noDok || '')
+          ? `<a href="print.html?id=${encodeURIComponent(it.noDok)}" target="_blank" style="color:#475569; text-decoration:none; font-size:10px; font-weight:bold; margin-left:6px;">🖨️ Print</a>`
+          : '';
+
+        let qtyColor = '#1e293b';
+        if (String(it.qtyStr || '').includes('-')) qtyColor = '#dc2626';
+        else if (String(it.qtyStr || '').includes('+')) qtyColor = '#16a34a';
+
+        return `
+          <div class="bank-mutation-item">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span class="badge-bank" style="background:${window.escapeHtml(it.badgeBg)};">${window.escapeHtml(it.badgeKode)}</span>
+                <span style="font-weight:800; font-family:monospace; color:#1e293b; font-size:12px;">${window.escapeHtml(it.noDok)}</span>
+                ${pdfLinkHtml}${printBtnHtml}
+              </div>
+              <span style="font-weight:800; font-size:12px; color:${qtyColor};">${window.escapeHtml(it.qtyStr)}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-top:4px;">
+              <div style="font-size:11px; color:#64748b; line-height:1.35;">
+                <div>${window.escapeHtml(it.ket)} (${window.escapeHtml(it.pic)})</div>
+                <div style="font-size:10px; color:#94a3b8; margin-top:2px;">📅 ${window.escapeHtml(it.tgl)}</div>
+              </div>
+              <span style="font-size:10.5px; font-weight:700; color:#475569; background:#f1f5f9; padding:2px 6px; border-radius:4px;">${window.escapeHtml(it.saldoStr)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function downloadExportMutasi() {
+      if (!currentMutasiKode) return;
+      const btn = document.getElementById('btnExportMutasi');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '⏳ Unduh...';
+
+      try {
+        const res = await window.apiCall('stok.exportMutasiExcel', { kodeBarang: currentMutasiKode });
+        window.downloadBase64File(res.base64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', res.fileName);
+      } catch (err) {
+        Swal.fire('Gagal Export', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+      }
+    }
+
+    function bukaModalAddBarang() {
+      if (!isSupervisorOrGudang()) return;
+      document.getElementById('m_kodeBarang').value = '[ AUTO ]';
+      document.getElementById('m_namaBarang').value = '';
+      document.getElementById('m_kategori').value = 'Umum';
+      document.getElementById('m_satuan').value = 'BUAH';
+      document.getElementById('m_minStok').value = '1';
+      document.getElementById('m_lokasiRak').value = 'RAK-A1';
+      document.getElementById('m_statusAktif').value = 'Aktif';
+      document.getElementById('modalMasterBarang').classList.remove('d-none');
+      document.getElementById('m_namaBarang').focus();
+    }
+
+    function bukaModalEditBarangDirect(kodeBarang) {
+      if (!isSupervisorOrGudang()) return;
+      const item = rawStockList.find((x) => x.kodeBarang === kodeBarang);
+      if (!item) return;
+
+      document.getElementById('m_kodeBarang').value = item.kodeBarang;
+      document.getElementById('m_namaBarang').value = item.namaBarang;
+      document.getElementById('m_kategori').value = item.kategori || 'Umum';
+      document.getElementById('m_satuan').value = item.satuan || 'BUAH';
+      document.getElementById('m_minStok').value = String(item.minStok || 0);
+      document.getElementById('m_lokasiRak').value = item.lokasiRak || '';
+      document.getElementById('m_statusAktif').value = item.statusAktif || 'Aktif';
+      document.getElementById('modalMasterBarang').classList.remove('d-none');
+      document.getElementById('m_namaBarang').focus();
+    }
+
+    function tutupModalBarang() {
+      document.getElementById('modalMasterBarang').classList.add('d-none');
+    }
+
+    async function prosesSimpanModalBarang() {
+      if (!isSupervisorOrGudang()) return;
+      const nama = document.getElementById('m_namaBarang').value.trim();
+      if (!nama) return Swal.fire('Perhatian', 'Nama barang wajib diisi', 'warning');
+
+      const payload = {
+        kodeBarang: document.getElementById('m_kodeBarang').value.trim(),
+        namaBarang: nama,
+        kategori: document.getElementById('m_kategori').value,
+        satuanStandar: document.getElementById('m_satuan').value,
+        minStok: parseFloat(document.getElementById('m_minStok').value) || 0,
+        lokasiRak: document.getElementById('m_lokasiRak').value.trim(),
+        statusAktif: document.getElementById('m_statusAktif').value
+      };
+
+      tutupModalBarang();
+      Swal.fire({ title: 'Menyimpan Data Barang...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      try {
+        const res = await window.apiCall('stok.saveMaster', payload);
+        Swal.fire({ icon: 'success', title: 'Berhasil Disimpan!', text: `Data barang "${res.namaBarang}" berhasil disimpan.`, timer: 2500, showConfirmButton: false });
+        initDashboardStok();
+      } catch (err) {
+        Swal.fire('Gagal Menyimpan', err.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>
